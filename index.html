@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, user-scalable=no"
+    />
+    <title>StableStrategy</title>
+
+    <!-- favicon -->
+    <link rel="shortcut icon" href="/images/logo.jpg" type="image/x-icon" />
+
+    <!-- Tailwind (CDN for quick drop-in). Remove CDN and compile locally for prod. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Page styles (tiny extras on top of Tailwind) -->
+    <style>
+      :root {
+        --bg-deep: #071014; /* near-black */
+        --bg-teal: #0b2428; /* dark teal */
+        --card: #0e1a1d; /* panel */
+        --card-2: #0f1f23; /* panel alt */
+        --green: #22c55e; /* Tailwind green-500 */
+        --green-600: #16a34a;
+      }
+
+      /* sweet green shadow blink */
+      @keyframes green-blink {
+        0%,
+        100% {
+          box-shadow: 0 0 0px rgba(34, 197, 94, 0), 0 0 0px rgba(34, 197, 94, 0);
+        }
+        50% {
+          box-shadow: 0 0 24px rgba(34, 197, 94, 0.35),
+            0 0 64px rgba(34, 197, 94, 0.2);
+        }
+      }
+
+      @font-face {
+        font-family: 'PressStart';
+        src: url('./font/PressStart2P.ttf');
+      }
+
+      .stable-title{
+        font-family: 'PressStart';
+      }
+
+      .blink-green:hover {
+        animation: green-blink 1.6s ease-in-out infinite;
+      }
+
+      /* subtle radial vignette like the stadium backdrop */
+      .radial-mask::before {
+        content: "";
+        position: absolute;
+        inset: -20% -10% -10% -10%;
+        pointer-events: none;
+        background: radial-gradient(
+            60% 40% at 50% -10%,
+            rgba(34, 197, 94, 0.12),
+            transparent 60%
+          ),
+          radial-gradient(
+            80% 60% at 50% 120%,
+            rgba(15, 118, 110, 0.25),
+            transparent 70%
+          );
+        filter: blur(8px);
+      }
+
+      /* nice focus ring for keyboard users */
+      .focus-green:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
+
+      /* clamp-ish helpers for 500x500 logo holder without layout shift */
+      .logo-hero {
+        width: min(100%, 500px);
+        height: min(80vw, 500px);
+      }
+    </style>
+  </head>
+
+  <body
+    class="bg-[var(--bg-deep)] text-slate-200 antialiased selection:bg-emerald-600/40"
+  >
+    <!-- ===== HEADER ===== -->
+    <header class="sticky top-0 z-50 bg-[var(--bg-deep)]/80 backdrop-blur">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="flex h-16 items-center justify-between">
+          <!-- left: brand -->
+          <a href="/" class="flex items-center gap-3">
+            <!-- little round logo -->
+             <!-- rounded-full bg-emerald-600/20 ring-1 ring-emerald-500/30 -->
+            <span
+              class="inline-grid place-items-center h-10 w-10 "
+            >
+              <!-- football-ish SVG -->
+              <!-- <svg
+                class="h-6 w-6 text-emerald-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+              >
+                <circle cx="12" cy="12" r="9" stroke-width="1.75" />
+                <path
+                  d="M12 3l4 4-4 3-4-3 4-4Zm0 18l-4-4 4-3 4 3-4 4Z"
+                  stroke-width="1.25"
+                />
+                <path
+                  d="M3 12l4-4 5 3-3 5-6-4Zm18 0l-4-4-5 3 3 5 6-4Z"
+                  stroke-width="1.25"
+                />
+              </svg> -->
+            </span>
+            <span class="font-semibold tracking-wide"><img class="w-64" src="/images/text.png" alt=""></span>
+          </a>
+
+          <!-- right: two links -->
+          <nav class="hidden md:flex items-center gap-6">
+            <a href="tglink" class="text-slate-300 hover:text-white"
+              >Telegram</a
+            >
+            <a
+              href="ttlink"
+              class="rounded-md bg-emerald-600/10 px-3 py-2 text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500/15"
+              >Twitter | X</a
+            >
+          </nav>
+
+          <!-- mobile menu button -->
+          <button
+            id="menuBtn"
+            class="md:hidden focus-green inline-flex h-10 w-10 items-center justify-center rounded-md ring-1 ring-white/10 hover:bg-white/5"
+            aria-label="Open menu"
+          >
+            <svg
+              id="menuIcon"
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" stroke-width="1.75" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- mobile dropdown -->
+      <div
+        id="mobileNav"
+        class="md:hidden hidden border-t border-white/10 bg-[var(--bg-teal)]"
+      >
+        <div
+          class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3 flex flex-col gap-2"
+        >
+          <a href="tglink" class="py-2">Telegram</a>
+          <a href="ttlink" class="py-2">Twitter | X</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== HERO ===== -->
+    <section
+      class="relative overflow-hidden radial-mask"
+      style="
+        background: radial-gradient(
+            1200px 600px at 50% -10%,
+            rgba(16, 185, 129, 0.12),
+            transparent 70%
+          ),
+          linear-gradient(to bottom, var(--bg-deep), var(--bg-teal) 65%);
+      "
+    >
+      <div
+        class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-16 md:pt-20 md:pb-24"
+      >
+        <div class="grid items-center gap-10 lg:grid-cols-2">
+          <!-- logo (500x500 holder) -->
+          <div
+            class="mx-auto lg:mx-0 logo-hero rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-6"
+          >
+            <div
+              class="h-full w-full rounded-2xl grid place-items-center bg-black/50 ring-1 ring-white/10"
+            >
+              <!-- big emblem -->
+              <!-- <div
+                class="grid place-items-center h-64 w-64 md:h-96 md:w-96 rounded-3xl bg-emerald-600/15 ring-1 ring-emerald-400/30"
+              >
+                <div
+                  class="grid place-items-center h-56 w-56 md:h-[22rem] md:w-[22rem] rounded-full bg-emerald-700/20 ring-1 ring-emerald-400/40"
+                >
+                  <div
+                    class="grid place-items-center h-48 w-48 md:h-80 md:w-80 rounded-full bg-black ring-2 ring-emerald-500/50 shadow-[0_0_60px_rgba(16,185,129,.25)]"
+                  >
+                    <div class="text-center">
+                      <div
+                        class="text-emerald-400 text-2xl md:text-3xl font-black tracking-wider stable-title"
+                      >
+                        $STABLE
+                      </div>
+                      <div class="text-emerald-500/80 text-xs md:text-sm">
+                        StableStrategy
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div> -->
+              <img src="/images/logo.jpg" alt="">
+            </div>
+          </div>
+
+          <!-- copy & text -->
+          <div class="text-center lg:text-left">
+            <h1
+              class="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight"
+            >
+              <span class="text-emerald-400 stable-title">Stable</span><span class="stable-title">Strategy</span>
+              <span class="block text-slate-100 mt-2 md:text-5xl "
+                >Stability Strategized</span
+              >
+            </h1>
+            <p class="mt-5 text-slate-300/90 max-w-2xl mx-auto lg:mx-0">
+              Welcome to StableStrategy—where meme culture meets financial
+              clarity. No chaos, no hype cycles—just smart, transparent
+              mechanics built to last. It’s not just another token. It’s a
+              blueprint for balance in a volatile world. Stake your trust. Move
+              with purpose.
+            </p>
+
+            <!-- contact / address with copy -->
+            <div class="mt-8">
+              <p class="mb-2 text-sm text-slate-400">Contract Address</p>
+              <div class="flex items-stretch gap-2 max-w-xl mx-auto lg:mx-0">
+                <input
+                  id="ca"
+                  type="text"
+                  readonly
+                  class="flex-1 rounded-lg bg-black/50 px-4 py-3 text-emerald-300 ring-1 ring-emerald-500/20 focus:outline-none"
+                  value="0x00000000000000000000000000"
+                />
+                <button
+                  id="copyBtn"
+                  class="focus-green rounded-lg bg-emerald-600 px-4 py-3 text-sm font-medium text-black hover:bg-emerald-500"
+                >
+                  Copy
+                </button>
+              </div>
+              <span
+                id="copyMsg"
+                class="mt-2 block text-emerald-400/80 text-sm opacity-0 transition-opacity"
+                >Copied!</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- stats: four cards -->
+        <div id="stats" class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- card -->
+          <article
+            class="blink-green rounded-2xl border border-white/10 bg-[var(--card)] p-5 transition-all hover:-translate-y-0.5"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <svg
+                  class="h-6 w-6 text-emerald-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M12 3l7 4v10l-7 4-7-4V7l7-4Z" stroke-width="1.5" />
+                  <path d="M12 3v10m7-6-7 4-7-4" stroke-width="1.5" />
+                </svg>
+              </span>
+              <div>
+                <div class="text-lg font-semibold text-emerald-400">
+                  100 MILLION
+                </div>
+                <div class="text-xs text-slate-400">Total Supply</div>
+              </div>
+            </div>
+          </article>
+
+          <article
+            class="blink-green rounded-2xl border border-white/10 bg-[var(--card)] p-5 transition-all hover:-translate-y-0.5"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <svg
+                  class="h-6 w-6 text-emerald-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M7.5 14.5l3-3 2.5 2.5 3.5-3.5" stroke-width="1.5" />
+                </svg>
+              </span>
+              <div>
+                <div class="text-lg font-semibold text-emerald-400">
+                  $STABLE
+                </div>
+                <div class="text-xs text-slate-400">Ticker</div>
+              </div>
+            </div>
+          </article>
+
+          <article
+            class="blink-green rounded-2xl border border-white/10 bg-[var(--card)] p-5 transition-all hover:-translate-y-0.5"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <svg
+                  class="h-6 w-6 text-emerald-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M9 15l6-6" stroke-width="1.5" />
+                  <circle cx="8.75" cy="8.75" r="1.25" stroke-width="1.5" />
+                  <circle cx="15.25" cy="15.25" r="1.25" stroke-width="1.5" />
+                </svg>
+              </span>
+              <div>
+                <div class="text-lg font-semibold text-emerald-400">0/0</div>
+                <div class="text-xs text-slate-400">Tax</div>
+              </div>
+            </div>
+          </article>
+
+          <article
+            class="blink-green rounded-2xl border border-white/10 bg-[var(--card)] p-5 transition-all hover:-translate-y-0.5"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <svg
+                  class="h-6 w-6 text-emerald-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path
+                    d="M12 10.5c0-1.8.9-3.1 1.4-3.9.2-.3-.1-.7-.5-.6-2.9.8-5.9 3.7-5.9 6.9A4 4 0 0 0 12 18a4 4 0 0 0 4-4c0-1.5-.7-2.7-1.6-3.7-.2-.2-.6-.1-.7.2-.3.7-.7 1.5-.7 2"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <div>
+                <div class="text-lg font-semibold text-emerald-400">BURNED</div>
+                <div class="text-xs text-slate-400">Liquidity Pool</div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== RESOURCES (3 clickable cards) ===== -->
+    <section id="resources" class="relative py-16 md:py-24 bg-[var(--bg-teal)]">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <h2 class="text-center text-2xl md:text-3xl font-bold text-slate-100">
+          Explore the Ecosystem
+        </h2>
+
+        <div class="mt-10 grid gap-6 md:grid-cols-3">
+          <!-- DexScreener -->
+          <a
+            href="https://dexscreener.com/"
+            target="_blank"
+            rel="noreferrer"
+            class="group rounded-2xl border border-white/10 bg-[var(--card-2)] p-6 transition-all hover:-translate-y-0.5 hover:ring-1 hover:ring-emerald-500/40 blink-green"
+          >
+            <div class="flex items-center justify-between">
+              <div
+                class="grid place-items-center h-12 w-12 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <img class="p-1" src="/images/dexs.png" alt="">
+              </div>
+              <button
+                class="rounded-lg bg-emerald-600/15 px-3 py-1.5 text-emerald-300 ring-1 ring-emerald-500/30 group-hover:bg-emerald-600/25"
+              >
+                Visit
+              </button>
+            </div>
+            <h3 class="mt-5 text-lg font-semibold text-white">
+              DexScreener Analytics
+            </h3>
+            <p class="text-sm text-slate-400">
+              dexscreener.com • Click to visit
+            </p>
+            <p class="mt-4 text-sm text-slate-300/90">
+              Track $STABLE Token price movements, trading volume, and market
+              analytics on WorldChain.
+            </p>
+          </a>
+
+          <!-- Whitepaper -->
+          <a
+            href="#"
+            class="group rounded-2xl border border-white/10 bg-[var(--card-2)] p-6 transition-all hover:-translate-y-0.5 hover:ring-1 hover:ring-emerald-500/40 blink-green"
+          >
+            <div class="flex items-center justify-between">
+              <div
+                class="grid place-items-center h-12 w-12 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+                <img src="/images/uni.png" alt="">
+              </div>
+              <button
+                class="rounded-lg bg-emerald-600/15 px-3 py-1.5 text-emerald-300 ring-1 ring-emerald-500/30 group-hover:bg-emerald-600/25"
+              >
+                Visit
+              </button>
+            </div>
+            <h3 class="mt-5 text-lg font-semibold text-white">
+              Uniswap for your Swap or Buy
+            </h3>
+            <p class="text-sm text-slate-400">uniswap.org • Click to view</p>
+            <p class="mt-4 text-sm text-slate-300/90">
+              Complete your buy on this platform, you are going to be a part of $STABLE
+            </p>
+          </a>
+
+          <!-- DEXTools -->
+          <a
+            href="https://www.dextools.io/"
+            target="_blank"
+            rel="noreferrer"
+            class="group rounded-2xl border border-white/10 bg-[var(--card-2)] p-6 transition-all hover:-translate-y-0.5 hover:ring-1 hover:ring-emerald-500/40 blink-green"
+          >
+            <div class="flex items-center justify-between">
+              <div
+                class="grid place-items-center h-12 w-12 rounded-xl bg-emerald-500/10 ring-1 ring-emerald-500/30"
+              >
+               <img class="p-2" src="/images/dext.svg" alt="">
+              </div>
+              <button
+                class="rounded-lg bg-emerald-600/15 px-3 py-1.5 text-emerald-300 ring-1 ring-emerald-500/30 group-hover:bg-emerald-600/25"
+              >
+                Visit
+              </button>
+            </div>
+            <h3 class="mt-5 text-lg font-semibold text-white">
+              DexTools Explorer
+            </h3>
+            <p class="text-sm text-slate-400">dextools.io • Click to visit</p>
+            <p class="mt-4 text-sm text-slate-300/90">
+              Advanced trading tools and pair analysis for $STABLE Token on the
+              WorldChain network.
+            </p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="border-t border-white/10 bg-[var(--bg-deep)] py-10">
+      <div
+        class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center text-sm text-slate-400"
+      >
+        © 2025 StableStrategy • All rights reserved.
+      </div>
+    </footer>
+
+    <!-- ===== tiny scripts ===== -->
+    <script>
+      // mobile menu
+      const menuBtn = document.getElementById("menuBtn");
+      const mobileNav = document.getElementById("mobileNav");
+      if (menuBtn) {
+        menuBtn.addEventListener("click", () => {
+          mobileNav.classList.toggle("hidden");
+        });
+      }
+
+      // copy contract address
+      const copyBtn = document.getElementById("copyBtn");
+      const ca = document.getElementById("ca");
+      const msg = document.getElementById("copyMsg");
+
+      copyBtn?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(ca.value);
+          msg.style.opacity = 1;
+          setTimeout(() => (msg.style.opacity = 0), 1200);
+        } catch (e) {
+          // fallback if clipboard API blocked
+          ca.select();
+          document.execCommand("copy");
+          msg.style.opacity = 1;
+          setTimeout(() => (msg.style.opacity = 0), 1200);
+        }
+      });
+    </script>
+  </body>
+</html>
